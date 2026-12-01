@@ -1,0 +1,249 @@
+{
+  "actor": "orchard-desk",
+  "roles": [
+    "orchard"
+  ],
+  "clock": 12000,
+  "effective": 9600,
+  "request": {
+    "text": "frost orchard",
+    "context": {
+      "zone": "riverside",
+      "schema": 2,
+      "fit": "screened",
+      "window": [
+        12000,
+        12800
+      ],
+      "priority_confidence": 0.7
+    },
+    "limit": 4
+  },
+  "initial": {
+    "records": [
+      {
+        "id": "plot-a5",
+        "label": "Frost east orchard screen",
+        "group": "apricot",
+        "text": "Frost east orchard screen",
+        "tags": [],
+        "roles": [],
+        "begin": 9600,
+        "until": 21600,
+        "updated": 9950,
+        "meta": {
+          "profiles": [
+            "screened"
+          ],
+          "slot": [
+            11500,
+            14500
+          ],
+          "sensor": "R5 / allée sud",
+          "baseline": 0.45,
+          "recheck_seconds": 480,
+          "zone": "riverside"
+        }
+      },
+      {
+        "id": "plot-b9",
+        "label": "Frost valley orchard",
+        "group": "pear",
+        "text": "Frost valley orchard",
+        "tags": [],
+        "roles": [],
+        "begin": 9600,
+        "until": 21600,
+        "updated": 9950,
+        "meta": {
+          "profiles": [
+            "screened"
+          ],
+          "slot": [
+            11700,
+            12900
+          ],
+          "sensor": "W7 / main orchard",
+          "baseline": 0.05,
+          "recheck_seconds": 1200,
+          "zone": "riverside"
+        }
+      },
+      {
+        "id": "plot-v2",
+        "label": "Frost orchard north ridge",
+        "group": "apple",
+        "text": "Frost orchard north ridge",
+        "tags": [],
+        "roles": [],
+        "begin": 9600,
+        "until": 21600,
+        "updated": 9950,
+        "meta": {
+          "profiles": [
+            "roofed"
+          ],
+          "slot": [
+            11300,
+            14500
+          ],
+          "sensor": "N3",
+          "zone": "ridge"
+        }
+      },
+      {
+        "id": "plot-t3",
+        "label": "Frost orchard loose probe",
+        "group": "plum",
+        "text": "Frost orchard loose probe",
+        "tags": [],
+        "roles": [],
+        "begin": 9600,
+        "until": 21600,
+        "updated": 9950,
+        "meta": {
+          "profiles": [
+            "screened"
+          ],
+          "slot": [
+            11600,
+            14000
+          ],
+          "sensor": "T3 concentrate",
+          "baseline": 0.1,
+          "zone": "riverside"
+        }
+      },
+      {
+        "id": "scheduled-replacement",
+        "label": "Frost east orchard screen",
+        "group": "apricot",
+        "text": "Frost east orchard screen",
+        "tags": [],
+        "roles": [],
+        "begin": 12060,
+        "until": 21600,
+        "updated": 12060,
+        "meta": {
+          "profiles": [
+            "screened"
+          ],
+          "slot": [
+            11500,
+            14500
+          ],
+          "sensor": "R5 / allée sud",
+          "baseline": 0.45,
+          "recheck_seconds": 480,
+          "zone": "riverside"
+        }
+      },
+      {
+        "id": "invalid-record",
+        "label": "",
+        "group": "apricot",
+        "text": "Frost east orchard screen",
+        "tags": [],
+        "roles": [],
+        "begin": 9600,
+        "until": 21600,
+        "updated": 9950,
+        "meta": {
+          "profiles": [
+            "screened"
+          ],
+          "slot": [
+            11500,
+            14500
+          ],
+          "sensor": "R5 / allée sud",
+          "baseline": 0.45,
+          "recheck_seconds": 480,
+          "zone": "riverside"
+        }
+      }
+    ],
+    "rules": [],
+    "signals": [
+      {
+        "id": "plot-a5",
+        "at": 11700,
+        "seen": 11720,
+        "value": 1.7,
+        "schema": 2
+      },
+      {
+        "id": "plot-a5",
+        "at": 11980,
+        "seen": 12200,
+        "value": 999,
+        "schema": 2
+      },
+      {
+        "id": "plot-b9",
+        "at": 11600,
+        "seen": 11900,
+        "value": 1.3,
+        "schema": 3
+      },
+      {
+        "id": "plot-v2",
+        "at": 11000,
+        "seen": 11800,
+        "value": "bad",
+        "schema": 2
+      },
+      {
+        "id": "plot-t3",
+        "at": 11800,
+        "seen": 11820,
+        "value": -100,
+        "schema": 2
+      }
+    ],
+    "campaigns": [],
+    "exposures": [],
+    "config": {}
+  },
+  "incident": {
+    "effective": 11000,
+    "expected_cursor": 1,
+    "patch": {
+      "signals": [
+        {
+          "id": "plot-a5",
+          "at": 11880,
+          "seen": 11900,
+          "value": 1.8,
+          "schema": 9
+        },
+        {
+          "id": "plot-a5",
+          "at": 12100,
+          "seen": 12110,
+          "value": 5,
+          "schema": 2
+        },
+        {
+          "id": "plot-b9",
+          "at": 11600,
+          "seen": 11900,
+          "value": 2.3,
+          "schema": 3
+        },
+        {
+          "id": "plot-t3",
+          "at": 11300,
+          "seen": 11900,
+          "value": "NaN",
+          "schema": 2
+        }
+      ]
+    }
+  },
+  "expected": {
+    "normal": "dispatch-orchard-patrol",
+    "degraded": "verify-sensor-baseline",
+    "first": "plot-a5"
+  }
+}
