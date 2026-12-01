@@ -4,6 +4,17 @@
 `session` 与正整数 `turn` 必须一起出现。只有运营角色可以显式回放 `at`。时间为 UTC Unix 秒，区间左闭右开。
 请求中的角色字段不参与授权。HTTP 角色由凭证分配，CLI 的 `--role` 由已获本地数据库访问权限的操作员传入。
 
+## 会话续查
+
+带 `session`/`turn` 的请求按会话续查上一张回执认准的地块，续查只在角色权限与执行限制过滤后的可见地块上解析。
+首轮（无前置锚点）按口语名匹配当前标签与 `meta.aliases` 旧称：唯一命中即认准并锚定；多块命中返回
+`manual-review`，原因为 `plot-name-ambiguous`，`details.candidates` 列出候选，系统据此再问一句而不是按霜情猜测；
+无命中返回 `plot-name-unmatched`。地块改名后旧称保留在 `aliases`，仍指向原地块，别名命中在诊断中以 `matched_alias` 标注。
+下一相邻轮次携带追问答复时，在候选集合内收敛到唯一地块。确认态锚点优先于当轮文本：同轮重试或之后到达的新回执
+都不得改换已认准的地块；轮次不相邻（跳轮）时不复活旧锚。锚定地块在当前视图失可见时返回
+`anchored-plot-no-longer-visible` 的人工回执，且不暴露该地块。锚点随会话按 `(actor, session)` 持久化，
+跨发布游标仍可续接，可见性以最新视图重新校验。
+
 `GET /healthz` 返回健康状态和当前发布游标。`GET /routes` 列出所有路由。
 `POST /patrol/batch` 接收最多 30 个无会话请求，返回逐条结果与汇总。
 `POST /patrol/inspect` 返回查询归一、来源、许可过滤、召回和排序的统计，需要运营角色。
@@ -13,6 +24,7 @@
 `POST /publications` 需要 `expected_cursor`、`effective` 和 `patch`。
 `records` 用于全量档案，`changes` 接收包含 `action`、`id`、`at` 的记录级事件。`upsert` 另带 `record`。
 档案记录需要 `id`、`label`，可带 `begin`、`until`、`updated`、`text`、`tags`、`roles` 与 `meta`。
+`meta.aliases` 为该地块历史名称列表，改名后旧称仍参与续查匹配并锚定同一 `id`。
 发布游标单调递增。SQLite 事务并发比较当前游标。冲突返回 409，运营员可查看 `GET /versions` 后重提。
 回滚请求提供 `expected_cursor`、`generation`、`effective`。回滚产生新游标，保留中间发布历史。
 回执包含游标、来源摘要、原因码、匹配证据和实际业务行动。需要转人工时 `status` 为 `manual-review`。

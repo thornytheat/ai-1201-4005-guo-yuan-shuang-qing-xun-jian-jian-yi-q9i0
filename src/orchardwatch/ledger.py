@@ -120,9 +120,16 @@ class InspectionJournal:
         with self.connect() as db:
             row = db.execute('SELECT cursor,turn,visibility,anchor FROM conversations WHERE actor=? AND session=?',
                              (actor, session)).fetchone()
-        if row and row[:3] == (cursor, turn - 1, visibility):
-            return row[3]
-        return ''
+        if not row:
+            return ''
+        stored_cursor, stored_turn, stored_visibility, anchor = row
+        # Only continue an immediately preceding turn (or a retry of the current
+        # one); never jump forward across missing turns in the dialogue.
+        if stored_turn not in (turn - 1, turn):
+            return ''
+        if stored_visibility != visibility:
+            return ''
+        return anchor
 
     def record(self, actor, request, station_revision, reply, conversation=None):
         with self.connect() as db:

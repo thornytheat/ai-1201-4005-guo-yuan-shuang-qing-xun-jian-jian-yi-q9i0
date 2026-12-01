@@ -11,6 +11,9 @@ from .patrol_intervals import service as recall
 from .sensor_fit import service as gate
 from .frost_calibration import service as order
 from .patrol_orders import service as dispatch
+from .follow_up import service as continuation
+from .follow_up.contracts import (AMBIGUOUS_REASON, ANCHOR_NOT_VISIBLE_REASON,
+                                  NOT_FOUND_REASON)
 
 
 @dataclass
@@ -24,6 +27,7 @@ class SearchSession:
     exclusions: dict
     shortlist: tuple
     partition: str
+    follow_up: object = None
 
     @classmethod
     def begin(cls, desk, ticket, principal, now, frame_pair=None):
@@ -32,16 +36,25 @@ class SearchSession:
         if point != now and not principal.operator:
             raise InputError('only operators can replay a historical or future view')
         view, latest = frame_pair if frame_pair is not None else desk.frame(point)
-        partition = fingerprint([principal.key,principal.operator,sorted(principal.roles)])
+        # The partition isolates dialogues per actor identity. It deliberately
+        # excludes the current role set so a permission change between turns
+        # does not sever the continuation; visibility is re-checked against the
+        # current view by the source and safety stages below.
+        partition = fingerprint([principal.key, principal.operator])
         prompt = ''
         session, ordinal = inquiry.get('session'),inquiry.get('turn')
-        if latest == view.station_revision.cursor and isinstance(session,str) and type(ordinal) is int and ordinal>0:
+        if isinstance(session,str) and type(ordinal) is int and ordinal>0:
+            # The predecessor anchor may sit on an older cursor: publications and
+            # role changes between turns must not silently drop the continuation.
+            # Visibility is still re-enforced against the current view below.
             prompt = desk.contextual_hint(principal.key,session.strip(),ordinal,latest,partition)
         fitted = intake.preflight(inquiry,principal,view,now,prompt)
         register = sources.resolve(view,fitted)
         eligible, excluded = gate.filter_records(fitted,register,view)
+        follow_up = continuation.resolve_followup(fitted, eligible, prompt)
         similar = recall.retrieve(fitted,register,eligible,view)
-        return cls(inquiry,point,view,fitted,register,eligible,excluded,similar,partition)
+        similar = continuation.constrain(follow_up, similar)
+        return cls(inquiry,point,view,fitted,register,eligible,excluded,similar,partition,follow_up)
 
     def results(self):
         return order.rank(self.normalized,self.shortlist,self.collection,self.snapshot)
@@ -49,12 +62,31 @@ class SearchSession:
     def document(self, storage, principal):
         traced = recall.compare_recall(self.normalized,self.shortlist)
         traced.update(index_digest=recall.index_identity(self.collection,self.eligible))
-        output,next_hint = dispatch.finalize(self.normalized,self.results(),self.collection,self.snapshot,traced,self.exclusions)
+        if self.follow_up is not None and self.follow_up.manual_review:
+            output, next_hint = self._clarification_receipt(traced), continuation.anchor_for(self.follow_up)
+        else:
+            output,next_hint = dispatch.finalize(self.normalized,self.results(),self.collection,self.snapshot,traced,self.exclusions)
+            next_hint = continuation.anchor_for(self.follow_up) if self.follow_up is not None else next_hint
         ticket_id = dispatch.receipt_identity(self.requirements,self.normalized,self.snapshot.station_revision)
         checkpoint = dispatch.seal_receipt(output,ticket_id)
         dialogue = self.normalized.session
         followup = (dialogue,self.normalized.turn,self.partition,next_hint) if dialogue else None
         return storage.record(principal.key,ticket_id,self.snapshot.station_revision,checkpoint,followup)
+
+    def _clarification_receipt(self, traced):
+        point = self.snapshot.station_revision
+        index = {record.key: record for record in self.eligible}
+        candidates = [{'id': key, 'label': index[key].label}
+                      for key in self.follow_up.candidates if key in index]
+        return {'status': 'manual-review', 'items': (), 'checks': (self.follow_up.reason,),
+                'details': {'follow_up': continuation.followup_diagnostics(self.follow_up, self.eligible),
+                            'candidates': candidates},
+                'cursor': point.cursor, 'generation': point.generation,
+                'edition_digest': point.digest, 'notes': self.normalized.intake_alerts,
+                'exclusions': self.exclusions, 'retrieval': traced,
+                'ordering': self.results().risk_summary, 'reason': self.follow_up.reason,
+                'source_quarantine_count': len(self.collection.sensor_alerts),
+                'operational_checks': {}, 'shift_readiness': {}}
 
     def inspect(self, principal):
         operational = gate.inspect_gate(self.normalized,self.collection,self.snapshot)
@@ -64,6 +96,7 @@ class SearchSession:
                     source=sources.inventory(self.snapshot,self.normalized),gate=operational,
                     recall=recall.diagnose(self.normalized,self.collection,self.eligible,self.snapshot),
                     ranking=order.explain_order(self.shortlist,self.results(),self.normalized.limit),
+                    follow_up=continuation.followup_diagnostics(self.follow_up,self.eligible),
                     released_cursor=self.snapshot.station_revision.cursor)
 
 
